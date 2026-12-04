@@ -98,7 +98,9 @@ float4 ProcessPrecision(VertData v, bool overlay)
     }
     // Use original color to guide a small edge-only matte smoothing, never erosion.
     float alpha = 1.0;
+    float protection = 0.0;
     float neighbor = 0.0;
+    float neighborProtection = 0.0;
     float neighborWeight = 0.0;
     float minAlpha = 1.0;
     float maxAlpha = 0.0;
@@ -124,9 +126,11 @@ float4 ProcessPrecision(VertData v, bool overlay)
         float result = max(coverage, keep);
         if (j == 0) {
             alpha = result;
+            protection = keep;
         } else {
             float weight = exp(-dot(sampleColor - color, sampleColor - color) * 80.0);
             neighbor += result * weight;
+            neighborProtection += keep * weight;
             neighborWeight += weight;
         }
         minAlpha = min(minAlpha, result);
@@ -134,8 +138,14 @@ float4 ProcessPrecision(VertData v, bool overlay)
     }
     alpha = lerp(alpha, (alpha + neighbor) / (1.0 + neighborWeight), edge_strength * 0.2);
     if (overlay) {
-        // Stroke coverage can only remove opacity from the original keying result.
-        return base_image.Sample(linearSampler, v.uv) * saturate(alpha);
+        // Positive strokes only remove coverage. Negative strokes also protect
+        // colors removed by the base keyer, rather than multiplying zero alpha.
+        protection = lerp(protection, (protection + neighborProtection) / (1.0 + neighborWeight), edge_strength * 0.2);
+        float4 result = base_image.Sample(linearSampler, v.uv) * saturate(alpha);
+        float restoredAlpha = max(0.0, raw.a * opacity * saturate(protection) - result.a);
+        // Add only the missing premultiplied coverage; retain the base color
+        // correction elsewhere and never make translucent input opaque.
+        return result + raw * (restoredAlpha / max(raw.a, 0.000001));
     }
     float edge = saturate((maxAlpha - minAlpha) * 3.0 + 4.0 * alpha * (1.0 - alpha));
     float best = 1000.0;

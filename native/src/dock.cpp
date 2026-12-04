@@ -289,6 +289,8 @@ Dock::Dock()
     auto *strokeLayout = new QVBoxLayout(strokeGroup);
     row = new QHBoxLayout;
     addStroke_ = new QPushButton(QStringLiteral("배경색 추가 +")); excludeStroke_ = new QPushButton(QStringLiteral("선택 색 제외 −"));
+    addStroke_->setToolTip(QStringLiteral("남은 배경 위에 선을 그려 해당 색상을 추가로 투명하게 만듭니다."));
+    excludeStroke_->setToolTip(QStringLiteral("보존할 색상 위에 선을 그립니다. 자동 맞춤이나 추가 스트로크로 지워진 해당 색상을 복원합니다. 같은 색상의 배경까지 돌아오면 국소 보정 범위를 지정하세요."));
     row->addWidget(addStroke_); row->addWidget(excludeStroke_); strokeLayout->addLayout(row);
     localStroke_ = new QCheckBox(QStringLiteral("새 스트로크를 국소 보정 범위 안에서만 적용")); strokeLayout->addWidget(localStroke_);
     strokeList_ = new QListWidget; strokeList_->setMaximumHeight(100); strokeLayout->addWidget(strokeList_);
@@ -365,7 +367,10 @@ Dock::Dock()
         if (enabled) status(QStringLiteral("윤곽 클릭으로 점 추가 · 점 선택 후 Delete · Alt+핸들 드래그로 한쪽 조절"));
     });
     connect(addStroke_, &QPushButton::clicked, this, [this] { region_->setCurrentIndex(5); });
-    connect(excludeStroke_, &QPushButton::clicked, this, [this] { region_->setCurrentIndex(6); });
+    connect(excludeStroke_, &QPushButton::clicked, this, [this] {
+        region_->setCurrentIndex(6);
+        status(QStringLiteral("보존할 색상 위에 선을 그리세요. 알파가 복원됩니다. 필요한 부분만 복원하려면 국소 보정 범위를 사용하세요."));
+    });
     connect(localStroke_, &QCheckBox::toggled, this, [this](bool checked) {
         if (checked && !loading_ && !local_.valid()) { region_->setCurrentIndex(4); status(QStringLiteral("국소 보정 범위를 그린 뒤 배경색 추가 스트로크를 선택하세요.")); }
     });
@@ -419,7 +424,9 @@ Dock::Dock()
         strokes_.append(stroke);
         if (engine_->currentIndex() == 0) strokeOverlay_ = true;
         updateStrokeList(); updateCandidate();
-        status(QStringLiteral("색 샘플을 추가했습니다. 알파와 머리카락 경계를 확인하고 결과 적용을 누르세요. 선을 더 그릴 수 있습니다."));
+        status(stroke["subtract"].toBool()
+            ? QStringLiteral("선택 색상을 보호·복원했습니다. 알파를 확인하고 결과 적용을 누르세요. 같은 색상의 배경이 돌아오면 국소 범위를 사용하세요.")
+            : QStringLiteral("색 샘플을 추가했습니다. 알파와 머리카락 경계를 확인하고 결과 적용을 누르세요. 선을 더 그릴 수 있습니다."));
     };
     connect(clearRegion_, &QPushButton::clicked, this, [this] {
         if (collecting_ || analyzing_) return;

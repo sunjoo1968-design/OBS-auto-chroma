@@ -290,12 +290,85 @@ void runStrokeOverlayTests()
     setStrokes(candidate, {stroke(140, 230, 130, false, true), stroke(140, 230, 130, true)});
     ac::requestCapture(test.filter, true);
     ac::setPreviewSettings(test.filter, candidate);
-    check(equalAlpha(test.wait().processed, fitted), "exclude stroke cancels the added coverage without reviving fitted pixels");
+    const auto excluded = test.wait().processed;
+    check(pixel(excluded, 16, 72)[3] >= 253 && pixel(excluded, 48, 72)[3] >= 253 &&
+          pixel(excluded, 16, 24)[3] <= 2,
+          "exclude stroke restores its sampled color without reviving a different fitted background");
     setStrokes(candidate, {});
     ac::setPreviewSettings(test.filter, candidate);
     check(equalFrames(test.wait().processed, fitted), "deleting all extra strokes returns to the fitted result");
     obs_data_release(candidate);
     obs_data_release(base);
+}
+
+void runStrokeExclusionTests()
+{
+    for (bool translucent : {false, true}) {
+        Harness test(translucent, true);
+        test.addFilter();
+        auto *settings = obs_source_get_settings(test.filter);
+        obs_data_set_string(settings, "method", "color");
+        obs_data_set_int(settings, "key_color", 30 | (180 << 8) | (60 << 16));
+        // The legacy keyer's neighbor samples use premultiplied RGB. A wider
+        // fit also keys this translucent fixture before testing restoration.
+        obs_data_set_int(settings, "similarity", translucent ? 200 : 40);
+        obs_data_set_int(settings, "smoothness", 80);
+        obs_data_set_bool(settings, "ac_stroke_overlay", true);
+        obs_source_update(test.filter, settings);
+        const auto fitted = test.wait();
+        check(pixel(fitted.processed, 16, 24)[3] <= 2, "exclusion fixture starts with a keyed-out color");
+
+        auto excluded = stroke(30, 180, 60, true, true);
+        excluded["rect"] = QJsonArray{0.0, 0.0, 0.25, 0.5};
+        setStrokes(settings, {excluded});
+        ac::setPreviewSettings(test.filter, settings);
+        auto p = test.wait();
+        const int rawAlpha = pixel(p.original, 16, 24)[3];
+        const auto *restored = pixel(p.processed, 16, 24);
+        const auto *original = pixel(p.original, 16, 24);
+        check(nearByte(restored[3], rawAlpha) && rawAlpha > 100 &&
+              nearByte(restored[0], original[0]) && nearByte(restored[1], original[1]) &&
+              nearByte(restored[2], original[2]),
+              "minus alone restores raw color and source alpha inside its local scope");
+        check(pixel(p.processed, 48, 24)[3] <= 2 && equalAlpha(test.output, fitted.processed),
+              "minus preview preserves the same background outside its scope and the committed output");
+        check(pixel(p.processed, 30, 24)[3] > 2 && pixel(p.processed, 30, 24)[3] < rawAlpha - 2,
+              "minus local boundary feathers between keyed and protected alpha");
+
+        obs_data_set_double(settings, "opacity", .5);
+        ac::setPreviewSettings(test.filter, settings);
+        p = test.wait();
+        check(nearByte(pixel(p.processed, 16, 24)[3], int(rawAlpha * .5)),
+              "minus respects global opacity and never exceeds the original source alpha");
+
+        obs_data_set_double(settings, "opacity", 1);
+        excluded["region_points"] = QJsonArray{QJsonArray{0.0, 0.0}, QJsonArray{.5, 0.0}, QJsonArray{0.0, .5}};
+        excluded["rect"] = QJsonArray{0.0, 0.0, 0.5, 0.5};
+        setStrokes(settings, {excluded});
+        ac::setPreviewSettings(test.filter, settings);
+        p = test.wait();
+        check(nearByte(pixel(p.processed, 16, 12)[3], rawAlpha) && pixel(p.processed, 48, 36)[3] <= 2,
+              "minus respects a polygon outline rather than its bounding box");
+
+        excluded["enabled"] = false;
+        setStrokes(settings, {excluded});
+        ac::setPreviewSettings(test.filter, settings);
+        check(equalFrames(test.wait().processed, fitted.processed),
+              "disabling minus restores the original fitted result");
+        excluded["enabled"] = true;
+        excluded.remove("region_points");
+        excluded["rect"] = QJsonArray{0.0, 0.0, 0.25, 0.5};
+        setStrokes(settings, {excluded});
+        obs_source_update(test.filter, settings);
+        ac::setPreviewSettings(test.filter, nullptr);
+        const auto applied = test.wait().processed;
+        ac::requestCapture(test.filter, false);
+        std::this_thread::sleep_for(std::chrono::milliseconds(80));
+        test.draw();
+        check(nearByte(pixel(test.output, 16, 24)[3], rawAlpha) && equalAlpha(test.output, applied),
+              "applied minus restores its color with the dock closed");
+        obs_data_release(settings);
+    }
 }
 
 void runPrecisionTests()
@@ -596,7 +669,7 @@ int main(int argc, char **argv)
     }
     ac::registerFilter();
     registerSynthetic();
-    try { runTests(temporary.path()); runPrecisionTests(); runStrokeOverlayTests(); }
+    try { runTests(temporary.path()); runPrecisionTests(); runStrokeOverlayTests(); runStrokeExclusionTests(); }
     catch (const std::exception &error) { std::cerr << "FAIL " << error.what() << std::endl; ++failures; }
     obs_shutdown();
     testModule = nullptr;
