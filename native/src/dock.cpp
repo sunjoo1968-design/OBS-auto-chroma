@@ -9,6 +9,7 @@
 #include <obs-frontend-api.h>
 #include <QApplication>
 #include <QCheckBox>
+#include "source-picker.hpp"
 #include <QComboBox>
 #include <QCoreApplication>
 #include <QDir>
@@ -155,7 +156,8 @@ private:
     Roi roi() const;
     QJsonObject candidateSettings() const;
     static void frontend(enum obs_frontend_event event, void *data);
-    QComboBox *sources_, *views_, *region_, *regionTool_, *engine_, *zoom_;
+    SourcePicker *sources_;
+    QComboBox *views_, *region_, *regionTool_, *engine_, *zoom_;
     QPushButton *editRegion_;
     QPointer<QDockWidget> dockWindow_;
     QPushButton *fullscreen_;
@@ -226,7 +228,7 @@ Dock::Dock()
     auto *title = new QLabel(QStringLiteral("자동 크로마키"), this);
     title->setStyleSheet("font-size: 17px; font-weight: 600;"); layout->addWidget(title);
     auto *row = new QHBoxLayout;
-    sources_ = new QComboBox(this); sources_->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
+    sources_ = new SourcePicker(this); sources_->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
     sources_->setMinimumContentsLength(10); row->addWidget(sources_, 1);
     auto *refresh = new QPushButton(QStringLiteral("새로고침"), this); row->addWidget(refresh); layout->addLayout(row);
     info_ = new QLabel(QStringLiteral("고정 카메라 · SDR 색 배경지 촬영"), this); info_->setWordWrap(true); layout->addWidget(info_);
@@ -544,11 +546,12 @@ void Dock::invalidateAnalysisRegion()
 }
 void Dock::refreshSources()
 {
+    sources_->hidePopup();
     const auto selected = sources_->currentData().toString();
     QSignalBlocker block(sources_); sources_->clear(); sources_->addItem(QStringLiteral("카메라 소스 선택"), QString());
     obs_enum_sources([](void *opaque, obs_source_t *source) {
         if ((obs_source_get_output_flags(source) & OBS_SOURCE_VIDEO) && !obs_source_is_scene(source) && !obs_source_is_group(source))
-            static_cast<QComboBox *>(opaque)->addItem(utf8(obs_source_get_name(source)), utf8(obs_source_get_uuid(source)));
+            static_cast<SourcePicker *>(opaque)->addItem(utf8(obs_source_get_name(source)), utf8(obs_source_get_uuid(source)));
         return true;
     }, sources_);
     const int index = sources_->findData(selected); sources_->setCurrentIndex(std::max(0, index));

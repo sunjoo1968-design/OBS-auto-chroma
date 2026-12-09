@@ -1,6 +1,10 @@
 // SunjooAn 0.5.1-dev. Synthetic, offscreen Qt tests; never starts OBS.
 #include "preview-widget.hpp"
+#include "source-picker.hpp"
 #include <QApplication>
+#include <QLabel>
+#include <QLineEdit>
+#include <QListWidget>
 #include <QMouseEvent>
 #include <QKeyEvent>
 #include <QWheelEvent>
@@ -24,6 +28,71 @@ QImage render(QWidget &widget)
 {
     QImage image(widget.size(), QImage::Format_ARGB32); image.fill(Qt::transparent); widget.render(&image); return image;
 }
+
+void key(QWidget &widget, int code)
+{
+    QKeyEvent event(QEvent::KeyPress, code, Qt::NoModifier);
+    QApplication::sendEvent(&widget, &event);
+}
+
+void testSourcePicker()
+{
+    ac::SourcePicker picker;
+    picker.resize(320, 30);
+    picker.addItem("Choose source");
+    picker.addItem("Slide deck", "slides");
+    picker.addItem("CAM 1", "first");
+    picker.addItem("USB Cam", "second");
+    picker.addItem("MainCamera", "third");
+    picker.setCurrentIndex(1);
+    int changes = 0;
+    QObject::connect(&picker, &QComboBox::currentIndexChanged, &picker, [&](int) { ++changes; });
+    picker.show();
+    QApplication::processEvents();
+
+    const QPointF arrow(picker.width() - 10, picker.height() / 2);
+    mouse(picker, QEvent::MouseButtonPress, arrow, Qt::LeftButton, Qt::LeftButton);
+    mouse(picker, QEvent::MouseButtonRelease, arrow, Qt::LeftButton, Qt::NoButton);
+    auto *search = picker.findChild<QLineEdit *>();
+    auto *list = picker.findChild<QListWidget *>();
+    auto *empty = picker.findChild<QLabel *>();
+    check(search && list && empty && search->isVisible(), "opening source dropdown does not show its search field");
+    check(QApplication::focusWidget() == search, "source search does not receive focus");
+    check(list->count() == 5, "empty query does not show the full source list");
+
+    search->setText("cam");
+    check(list->count() == 3 && list->item(0)->text() == "CAM 1" &&
+          list->item(1)->text() == "USB Cam" && list->item(2)->text() == "MainCamera",
+          "source search is not a case-insensitive substring match");
+    key(*search, Qt::Key_Down);
+    check(picker.currentData().toString() == "slides" && changes == 0,
+          "search or keyboard navigation changes the connected source");
+    key(*search, Qt::Key_Escape);
+    check(!search->isVisible() && changes == 0, "closing source search commits a highlighted match");
+
+    key(picker, Qt::Key_Down);
+    check(search->text().isEmpty() && list->count() == 5, "reopened source search retains the old query");
+    search->setText("missing source");
+    check(list->count() == 0 && empty->isVisible(), "source search does not show the empty state");
+    key(*search, Qt::Key_Return);
+    check(changes == 0, "an empty source search changes the selection");
+    search->clear();
+    check(list->isVisible() && list->count() == 5, "clearing the query does not restore all sources");
+    search->setText("cam");
+    key(*search, Qt::Key_Down);
+    key(*search, Qt::Key_Return);
+    check(!search->isVisible() && picker.currentData().toString() == "second" && changes == 1,
+          "Enter does not commit exactly the highlighted source");
+
+    picker.showPopup();
+    search->setText("maincam");
+    QApplication::processEvents();
+    const QPointF item = list->visualItemRect(list->item(0)).center();
+    mouse(*list->viewport(), QEvent::MouseButtonPress, item, Qt::LeftButton, Qt::LeftButton);
+    mouse(*list->viewport(), QEvent::MouseButtonRelease, item, Qt::LeftButton, Qt::NoButton);
+    check(!search->isVisible() && picker.currentData().toString() == "third" && changes == 2,
+          "clicking a filtered item does not commit the matching source");
+}
 }
 int main(int argc, char **argv)
 {
@@ -31,6 +100,7 @@ int main(int argc, char **argv)
     qputenv("QT_QPA_PLATFORM", "minimal");
     QApplication app(argc, argv);
     try {
+        testSourcePicker();
         for (double angle : {0., 90., -90., 180., 270., 33.}) {
             ac::PreviewGeometry g {{1920, 1080}, {600, 900}, 0, {}, {QTransform().rotate(angle), {}, {}}};
             for (QPointF point : {QPointF(0, 0), QPointF(1, 1), QPointF(.2, .8), QPointF(.5, .5)})

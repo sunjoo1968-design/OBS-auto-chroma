@@ -1,6 +1,6 @@
 # Windows 빌드 및 검증
 
-자동 크로마키 1.4.2 · 제작자 SunjooAn
+자동 크로마키 1.4.3 · 제작자 SunjooAn
 
 | 대상 | OBS SDK | Qt |
 |---|---|---|
@@ -22,6 +22,8 @@ $obs33 = 'C:/path/to/obs33/bin/64bit'
 준비한 SDK는 .deps, 컴파일 결과는 build, 배포 ZIP과 SHA-256 목록은 dist에 생성됩니다. OBS 32와 OBS 33의 DLL 및 Qt SDK를 각각 사용합니다.
 
 기본 검사는 분석·정밀 모델·장면 변환·미리보기 조작을 확인합니다. D3D11 통합 검사를 추가하려면 CMake 옵션 AC_BUILD_GPU_TESTS를 켜고 AC_GPU_RUNTIME_BIN과 AC_GPU_LIBOBS_DATA를 해당 OBS 버전의 런타임과 libobs 데이터 디렉터리로 지정합니다. 별도 샘플 PNG는 AC_SAMPLE_IMAGE로 지정할 수 있습니다.
+
+1.4.3의 Qt 검사는 카메라 소스 드롭다운의 이름 검색, 검색 중 기존 선택 유지, Esc 취소, 검색어 지우기, 클릭 및 Enter로 확정하는 동작을 확인합니다.
 
 1.4의 D3D11 통합 검사는 같은 필터에서 초기화·복원한 프레임, 확인된 미리보기의 요청 번호, 렌더링에 실패한 후보와 실제 출력의 분리를 확인합니다. 이 검사는 합성 카메라를 사용하는 별도 테스트 프로그램에서 실행합니다.
 
