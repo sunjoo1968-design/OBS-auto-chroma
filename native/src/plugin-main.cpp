@@ -6,11 +6,11 @@
 OBS_DECLARE_MODULE()
 OBS_MODULE_USE_DEFAULT_LOCALE("sunjoo-auto-chroma", "ko-KR")
 
-MODULE_EXPORT const char *obs_module_name(void) { return "자동 크로마키"; }
+MODULE_EXPORT const char *obs_module_name(void) { return "SJ-Auto Chroma"; }
 MODULE_EXPORT const char *obs_module_author(void) { return ac::Author; }
 MODULE_EXPORT const char *obs_module_description(void)
 {
-    return "GPU chroma key, stroke precision keyer and clean plate filter with an OBS dock. SunjooAn 1.4.3";
+    return "GPU chroma key, stroke precision keyer and clean plate filter with an OBS dock. SunjooAn 1.4.4";
 }
 bool obs_module_load(void)
 {

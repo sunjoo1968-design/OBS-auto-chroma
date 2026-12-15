@@ -705,7 +705,7 @@ obs_properties_t *properties(void *data)
     auto *props = obs_properties_create();
     const std::string credits = std::string(Author) + " · v" + Version;
     obs_properties_add_text(props, "credits", credits.c_str(), OBS_TEXT_INFO);
-    obs_properties_add_text(props, "guide", "자동 맞춤과 적용 전 비교는 OBS 도크의 ‘자동 크로마키’에서 실행하세요.", OBS_TEXT_INFO);
+    obs_properties_add_text(props, "guide", "자동 맞춤과 적용 전 비교는 OBS 도크의 ‘SJ-Auto Chroma’에서 실행하세요.", OBS_TEXT_INFO);
     auto *method = obs_properties_add_list(props, "method", "처리 방식", OBS_COMBO_TYPE_LIST, OBS_COMBO_FORMAT_STRING);
     obs_property_list_add_string(method, "원본 유지", "passthrough");
     obs_property_list_add_string(method, "색 키", "color");
@@ -751,7 +751,7 @@ void registerFilter()
     info.id = FilterId;
     info.type = OBS_SOURCE_TYPE_FILTER;
     info.output_flags = OBS_SOURCE_VIDEO | OBS_SOURCE_SRGB;
-    info.get_name = [](void *) { return "자동 크로마키"; };
+    info.get_name = [](void *) { return "SJ-Auto Chroma"; };
     info.create = create;
     info.destroy = destroy;
     info.update = update;
@@ -807,7 +807,7 @@ Preview readPreview(obs_source_t *filter)
         return preview;
     }
     Preview p;
-    p.error = "자동 크로마키 필터가 없거나 해제되었습니다.";
+    p.error = "SJ-Auto Chroma 필터가 없거나 해제되었습니다.";
     return p;
 }
 

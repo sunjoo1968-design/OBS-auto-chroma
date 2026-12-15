@@ -225,7 +225,7 @@ Dock::Dock()
     splitter->addWidget(viewer); splitter->addWidget(scroll); splitter->setStretchFactor(0, 3); splitter->setStretchFactor(1, 2); splitter->setSizes({660, 420});
     splitter->handle(1)->setToolTip(QStringLiteral("끌어서 미리보기와 조정 메뉴의 너비를 바꿉니다."));
     outer->addWidget(splitter, 1);
-    auto *title = new QLabel(QStringLiteral("자동 크로마키"), this);
+    auto *title = new QLabel(QStringLiteral("SJ-Auto Chroma"), this);
     title->setStyleSheet("font-size: 17px; font-weight: 600;"); layout->addWidget(title);
     auto *row = new QHBoxLayout;
     sources_ = new SourcePicker(this); sources_->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
@@ -504,7 +504,7 @@ void Dock::setupWindow()
     }
     if (!dockWindow_) return;
     dockWindow_->setFeatures(dockWindow_->features() | QDockWidget::DockWidgetFloatable | QDockWidget::DockWidgetMovable);
-    dockWindow_->setWindowTitle(QStringLiteral("자동 크로마키"));
+    dockWindow_->setWindowTitle(QStringLiteral("SJ-Auto Chroma"));
 }
 void Dock::floatWindow()
 {
@@ -592,7 +592,7 @@ void Dock::chooseSource()
     if (!filter_) {
         if (locked()) { status(QStringLiteral("방송·녹화를 마친 뒤 처음 연결해 주세요.")); obs_source_dec_showing(source_); obs_source_release(source_); source_ = nullptr; updateButtons(); return; }
         obs_data_t *settings = obs_data_create(); obs_data_set_string(settings, "method", "passthrough");
-        filter_ = obs_source_create(FilterId, "자동 크로마키", settings, nullptr); obs_data_release(settings);
+        filter_ = obs_source_create(FilterId, "SJ-Auto Chroma", settings, nullptr); obs_data_release(settings);
         if (filter_) { obs_source_filter_add(source_, filter_); obs_source_filter_set_order(source_, filter_, OBS_ORDER_MOVE_TOP); createdFilter_ = true; }
     }
     if (!filter_) { status(QStringLiteral("필터를 만들지 못했습니다. OBS 로그를 확인하세요.")); detach(); updateButtons(); return; }
@@ -695,13 +695,13 @@ void Dock::start(AnalysisMode mode)
     if (mode == AnalysisMode::Plate && QMessageBox::question(this, QStringLiteral("빈 배경 학습"),
         QStringLiteral("사람·손·그림자와 보여 줄 물건을 화면 밖으로 치우세요.\n지금 화면에 있는 진열대·소품도 배경으로 저장되어 지워집니다.\n빈 배경을 학습할까요?")) != QMessageBox::Yes) return;
     if (dialogGeneration != generation_ || !writable()) return;
-    if (!obs_source_enabled(filter_)) { status(QStringLiteral("소스의 필터 목록에서 자동 크로마키를 켠 뒤 다시 시도하세요.")); return; }
+    if (!obs_source_enabled(filter_)) { status(QStringLiteral("소스의 필터 목록에서 SJ-Auto Chroma를 켠 뒤 다시 시도하세요.")); return; }
     const uint64_t bytes = uint64_t(width_) * height_ * 4 * (mode == AnalysisMode::Auto ? 5 : 30);
     if (bytes > 512ULL * 1024 * 1024) { status(QStringLiteral("프레임 수집 메모리 한도(512MiB)를 넘습니다. 빈 배경 학습은 1080p로 사용해 주세요.")); return; }
     cancel(false);
     if (mode == AnalysisMode::Plate) { loading_ = true; engine_->setCurrentIndex(0); loading_ = false; }
     mode_ = mode; required_ = mode == AnalysisMode::Auto ? 5 : 30;
-    frames_.clear(); lastStamp_ = 0; collectedTicks_ = 0; collecting_ = true; ready_ = false;
+    frames_.clear(); frames_.reserve(required_); lastStamp_ = 0; collectedTicks_ = 0; collecting_ = true; ready_ = false;
     cancelFlag_ = std::make_shared<std::atomic_bool>(false);
     progress_->setRange(0, required_); progress_->setValue(0);
     status(QStringLiteral("프레임 수집 중… 카메라와 조명을 고정해 주세요.")); updateButtons();
@@ -736,7 +736,7 @@ void Dock::tick()
     }
     if (!obs_source_enabled(filter_)) {
         if (change_ != Change::None) { checkChange({}); return; }
-        status(QStringLiteral("자동 크로마키 필터가 꺼져 있습니다. 소스의 필터 목록에서 켜 주세요.")); return;
+        status(QStringLiteral("SJ-Auto Chroma 필터가 꺼져 있습니다. 소스의 필터 목록에서 켜 주세요.")); return;
     }
     const bool running = isVisible() || collecting_ || ready_ || change_ != Change::None;
     requestCapture(filter_, running, locked()); driver_.setSource(running ? source_ : nullptr);
@@ -759,8 +759,9 @@ void Dock::tick()
         if (collecting_ || analyzing_ || ready_) { cancel(); status(QStringLiteral("해상도가 바뀌었습니다. 자동 맞춤을 다시 실행하세요.")); }
     }
     width_ = p.original.width; height_ = p.original.height;
-    info_->setText(QStringLiteral("%1 · %2 × %3 · %4").arg(utf8(obs_source_get_name(source_))).arg(width_).arg(height_).arg(
-        liveEditing() ? QStringLiteral("송출 중 · 수치 미리보기") : locked() ? QStringLiteral("송출 잠금") : QStringLiteral("준비 모드")));
+    const auto cameraInfo = QStringLiteral("%1 · %2 × %3 · %4").arg(utf8(obs_source_get_name(source_))).arg(width_).arg(height_).arg(
+        liveEditing() ? QStringLiteral("송출 중 · 수치 미리보기") : locked() ? QStringLiteral("송출 잠금") : QStringLiteral("준비 모드"));
+    if (info_->text() != cameraInfo) info_->setText(cameraInfo);
     preview_->setFrames(p);
     if (!collecting_) return;
     if (uint64_t(p.original.rgba.size()) * required_ > 512ULL * 1024 * 1024) {
@@ -1066,8 +1067,8 @@ void Dock::reset()
     if (!writable() || change_ != Change::None) return;
     const auto cameraId = utf8(obs_source_get_uuid(source_));
     const auto filterId = utf8(obs_source_get_uuid(filter_));
-    if (QMessageBox::question(this, QStringLiteral("자동 크로마키 초기화"),
-        QStringLiteral("선택한 카메라의 자동 크로마키 작업을 초기화할까요?\n진행 중인 분석을 취소하고 카메라 선택은 유지합니다.")) != QMessageBox::Yes) return;
+    if (QMessageBox::question(this, QStringLiteral("SJ-Auto Chroma 초기화"),
+        QStringLiteral("선택한 카메라의 SJ-Auto Chroma 작업을 초기화할까요?\n진행 중인 분석을 취소하고 카메라 선택은 유지합니다.")) != QMessageBox::Yes) return;
     if (!writable() || change_ != Change::None) return;
     if (cameraId != utf8(obs_source_get_uuid(source_)) || filterId != utf8(obs_source_get_uuid(filter_))) {
         status(QStringLiteral("확인 중 카메라 또는 필터가 바뀌었습니다. 대상을 확인하고 다시 초기화하세요."));
@@ -1170,7 +1171,7 @@ void createDock()
     if (dock || !QApplication::instance() || !obs_frontend_get_main_window()) return;
     dock = new Dock;
     dock->resize(1100, 850);
-    if (!obs_frontend_add_dock_by_id(DockId, "자동 크로마키", dock)) { delete dock; dock = nullptr; }
+    if (!obs_frontend_add_dock_by_id(DockId, "SJ-Auto Chroma", dock)) { delete dock; dock = nullptr; }
     else dock->setupWindow();
 }
 void destroyDock()

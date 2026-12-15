@@ -1,5 +1,5 @@
 param(
-    [ValidateSet(32,33)][int]$ObsMajor = 33,
+    [ValidateSet(33)][int]$ObsMajor = 33,
     [ValidateSet('Release','RelWithDebInfo')][string]$Configuration = 'RelWithDebInfo',
     [string]$LuaLibrary = 'C:\Program Files\obs-studio\bin\64bit\lua51.dll'
 )
