@@ -157,10 +157,11 @@ AnalysisResult runAnalysis(const std::vector<Frame> &frames, Roi roi, AnalysisMo
                            const std::string &libraryPath)
 {
     if (cancel && cancel->load(std::memory_order_relaxed)) return failure({}, true);
-    const size_t expected = mode == AnalysisMode::Auto ? 5 : 30;
-    if (frames.size() != expected)
-        return failure(mode == AnalysisMode::Auto ? "자동 맞춤에는 프레임 5장이 필요합니다" : "빈 배경 학습에는 프레임 30장이 필요합니다");
+    if (frames.empty()) return failure("수집된 프레임이 없습니다");
     const auto &first = frames.front();
+    const auto expected = captureCount(first.width, first.height, mode);
+    if (!expected || frames.size() != size_t(expected))
+        return failure("해상도에 필요한 분석 프레임 수와 일치하지 않습니다");
     if (!first.valid() || first.width > uint32_t(std::numeric_limits<int>::max()) ||
         first.height > uint32_t(std::numeric_limits<int>::max()))
         return failure("올바른 RGBA8 프레임이 아닙니다");

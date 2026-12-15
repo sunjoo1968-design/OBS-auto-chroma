@@ -696,15 +696,15 @@ void Dock::start(AnalysisMode mode)
         QStringLiteral("사람·손·그림자와 보여 줄 물건을 화면 밖으로 치우세요.\n지금 화면에 있는 진열대·소품도 배경으로 저장되어 지워집니다.\n빈 배경을 학습할까요?")) != QMessageBox::Yes) return;
     if (dialogGeneration != generation_ || !writable()) return;
     if (!obs_source_enabled(filter_)) { status(QStringLiteral("소스의 필터 목록에서 SJ-Auto Chroma를 켠 뒤 다시 시도하세요.")); return; }
-    const uint64_t bytes = uint64_t(width_) * height_ * 4 * (mode == AnalysisMode::Auto ? 5 : 30);
-    if (bytes > 512ULL * 1024 * 1024) { status(QStringLiteral("프레임 수집 메모리 한도(512MiB)를 넘습니다. 빈 배경 학습은 1080p로 사용해 주세요.")); return; }
+    const int count = captureCount(width_, height_, mode);
+    if (!count) { status(QStringLiteral("프레임 수집 메모리 한도(512MiB)를 넘습니다. 빈 배경 학습은 1080p로 사용해 주세요.")); return; }
     cancel(false);
     if (mode == AnalysisMode::Plate) { loading_ = true; engine_->setCurrentIndex(0); loading_ = false; }
-    mode_ = mode; required_ = mode == AnalysisMode::Auto ? 5 : 30;
+    mode_ = mode; required_ = count;
     frames_.clear(); frames_.reserve(required_); lastStamp_ = 0; collectedTicks_ = 0; collecting_ = true; ready_ = false;
     cancelFlag_ = std::make_shared<std::atomic_bool>(false);
     progress_->setRange(0, required_); progress_->setValue(0);
-    status(QStringLiteral("프레임 수집 중… 카메라와 조명을 고정해 주세요.")); updateButtons();
+    status(QStringLiteral("프레임 %1장 수집 중… 카메라와 조명을 고정해 주세요.").arg(required_)); updateButtons();
 }
 void Dock::cancel(bool reload)
 {
