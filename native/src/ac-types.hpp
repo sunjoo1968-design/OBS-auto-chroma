@@ -7,7 +7,7 @@
 #include <vector>
 
 namespace ac {
-inline constexpr const char *Version = "1.4.5";
+inline constexpr const char *Version = "1.4.6";
 inline constexpr const char *Author = "SunjooAn";
 inline constexpr const char *FilterId = "sunjoo_auto_chroma";
 struct Frame {

@@ -1,6 +1,11 @@
+> SJ-Auto Chroma 1.4.6 · SunjooAn · OBS 33 Windows x64
+> 설치 위치는 plugins/sj-auto-chroma/sj-auto-chroma.dll 입니다. 이전 sunjoo-auto-chroma 폴더와 중복 설치하지 마세요. 배포 ZIP의 Install-SJ33.ps1로 이전합니다. 아래 과거 배포 경로보다 이 안내를 우선합니다.
+
 # SJ-Auto Chroma
 
-SunjooAn · v1.4.5 · OBS 33 전용 · Windows x64
+SunjooAn · v1.4.6 · OBS 33 전용 · Windows x64
+
+현재 소스가 프리뷰와 프로그램 양쪽에 없으면 마지막으로 확인한 장면에서 소스의 회전·자르기·크기를 다시 읽습니다. 해당 장면이 없거나 소스 선택 직후라면 OBS에서 열거한 장면 중 해당 입력이 있는 첫 장면을 사용합니다. 어떤 장면에도 없을 때만 원본 방향을 표시합니다.
 
 빈 배경 학습 시 수집 용량 512 MiB 안에서 해상도에 맞춰 프레임 수를 조절합니다. UHD에서는 16장, Full HD에서는 30장을 사용합니다.
 

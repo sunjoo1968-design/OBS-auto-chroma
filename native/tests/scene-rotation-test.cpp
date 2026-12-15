@@ -9,7 +9,7 @@
 #include <vector>
 
 struct obs_scene { std::vector<obs_sceneitem_t *> items; };
-struct obs_source { obs_scene_t *scene = nullptr; int refs = 0; };
+struct obs_source { obs_scene_t *scene = nullptr; int refs = 0; const char *uuid = ""; };
 struct obs_scene_item {
     obs_source_t *source;
     float rotation = 0;
@@ -20,12 +20,23 @@ struct obs_scene_item {
     QSizeF bounds;
 };
 namespace {
+std::vector<obs_source_t *> scenes;
 bool studio = true;
 obs_source_t *preview = nullptr, *program = nullptr;
 obs_source_t *retain(obs_source_t *source) { if (source) ++source->refs; return source; }
 void check(bool condition, const char *message) { if (!condition) throw std::runtime_error(message); }
 }
 extern "C" {
+const char *obs_source_get_uuid(const obs_source_t *s) { return s->uuid; }
+obs_source_t *obs_get_source_by_uuid(const char *uuid)
+{
+    for (auto *s : scenes) if (QByteArray(s->uuid) == uuid) return retain(s);
+    return nullptr;
+}
+void obs_enum_scenes(bool (*callback)(void *, obs_source_t *), void *opaque)
+{
+    for (auto *s : scenes) if (!callback(opaque, s)) break;
+}
 obs_source_t *obs_frontend_get_current_scene() { return retain(program); }
 obs_source_t *obs_frontend_get_current_preview_scene() { return studio ? retain(preview) : nullptr; }
 bool obs_frontend_preview_program_mode_active() { return studio; }
@@ -117,6 +128,31 @@ int main()
         check(previewSource.refs == 0 && programSource.refs == 0, "scene references not balanced");
         preview = nullptr; check(rotation(&camera) == -90, "unavailable preview fallback broken");
         program = nullptr; check(rotation(&camera) == 0, "missing scenes must show raw orientation");
+        previewSource.uuid = "preview"; programSource.uuid = "program";
+        previewScene.items = {&previewCamera}; previewCamera.rotation = 90;
+        scenes = {&programSource, &previewSource};
+        QByteArray last;
+        auto orientation = [&] {
+            auto m = ac::sourceTransform(&camera, &last).linear;
+            return int(std::round(std::atan2(m.m12(), m.m11()) * 180. / 3.141592653589793));
+        };
+        check(orientation() == -90, "first inactive lookup");
+        preview = &previewSource;
+        check(orientation() == 90 && last == "preview", "record active scene");
+        preview = nullptr;
+        check(orientation() == 90, "keep previous scene when off air");
+        previewCamera.rotation = 0;
+        check(orientation() == 0, "off-air rotation edits must be reflected");
+        check(ac::sourceTransform(&camera, &last).crop == QMargins(100,20,40,80), "off-air crop");
+        previewScene.items = {&group};
+        check(std::abs(orientation()) == 180, "inactive group rotation");
+        previewScene.items = {&nested};
+        check(orientation() == 0, "inactive nested transform");
+        scenes = {&programSource};
+        check(orientation() == -90 && last == "program", "deleted scene fallback");
+        scenes.clear();
+        check(orientation() == 0 && last.isEmpty(), "removed input reset");
+        check(!previewSource.refs && !programSource.refs, "inactive scene reference leaked");
         std::cout << "PASS: studio preview priority, zero/missing fallback, normal mode, duplicate selection, group/nested rotation, finite values and references\n";
         return 0;
     } catch (const std::exception &error) { std::cerr << "FAIL: " << error.what() << '\n'; return 1; }

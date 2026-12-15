@@ -165,6 +165,7 @@ private:
     Qt::WindowStates windowState_;
     bool windowWasFloating_ = false;
     QElapsedTimer sceneTransformTimer_;
+    QByteArray lastSceneUuid_;
     PreviewWidget *preview_;
     QLabel *status_, *info_;
     QPushButton *automatic_, *plate_, *apply_, *cancel_, *revert_, *reset_;
@@ -582,7 +583,7 @@ bool Dock::attached() const
 }
 void Dock::chooseSource()
 {
-    detach(); preview_->setFrames({});
+    detach(); lastSceneUuid_.clear(); preview_->setFrames({});
     const auto uuid = sources_->currentData().toString().toUtf8();
     if (uuid.isEmpty()) { updateButtons(); return; }
     source_ = obs_get_source_by_uuid(uuid.constData());
@@ -597,7 +598,7 @@ void Dock::chooseSource()
     }
     if (!filter_) { status(QStringLiteral("필터를 만들지 못했습니다. OBS 로그를 확인하세요.")); detach(); updateButtons(); return; }
     requestCapture(filter_, true); driver_.setSource(source_); loadControls();
-    sceneTransformTimer_.invalidate(); preview_->setSceneTransform(sourceTransform(source_)); preview_->setZoom(0); zoom_->setCurrentIndex(0);
+    sceneTransformTimer_.invalidate(); preview_->setSceneTransform(sourceTransform(source_, &lastSceneUuid_)); preview_->setZoom(0); zoom_->setCurrentIndex(0);
     status(QStringLiteral("자동 맞춤 → 미리보기 확인 → 결과 적용 순서로 진행하세요.")); updateButtons();
 }
 void Dock::loadControls()
@@ -742,7 +743,7 @@ void Dock::tick()
     requestCapture(filter_, running, locked()); driver_.setSource(running ? source_ : nullptr);
     if (!running) return;
     if (!sceneTransformTimer_.isValid() || sceneTransformTimer_.elapsed() >= 250) {
-        preview_->setSceneTransform(sourceTransform(source_)); sceneTransformTimer_.start();
+        preview_->setSceneTransform(sourceTransform(source_, &lastSceneUuid_)); sceneTransformTimer_.start();
     }
     auto p = readPreview(filter_);
     if (change_ != Change::None) {

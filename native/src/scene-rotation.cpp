@@ -4,6 +4,7 @@
 #include <graphics/matrix4.h>
 #include <algorithm>
 #include <cmath>
+#include <vector>
 
 namespace ac {
 namespace {
@@ -66,20 +67,38 @@ bool findTransform(obs_scene_t *, obs_sceneitem_t *item, void *opaque)
     return true;
 }
 }
-SceneTransform sourceTransform(obs_source_t *source)
+SceneTransform sourceTransform(obs_source_t *source, QByteArray *lastScene)
 {
     if (!source) return {};
     SceneMatch match {source, {}};
-    auto search = [&match](obs_source_t *sceneSource) {
+    auto search = [&match, lastScene](obs_source_t *sceneSource) {
         if (sceneSource) {
             SearchContext context {&match, {}, {double(obs_source_get_width(sceneSource)), double(obs_source_get_height(sceneSource))}};
             if (auto *scene = obs_scene_from_source(sceneSource)) obs_scene_enum_items(scene, findTransform, &context);
+            if (match.found && lastScene) *lastScene = obs_source_get_uuid(sceneSource);
         }
         obs_source_release(sceneSource);
     };
     // In studio mode get_current_scene() is the PROGRAM scene, not the one being edited.
     search(obs_frontend_get_current_preview_scene());
     if (!match.found) search(obs_frontend_get_current_scene());
+    // Scene items own rotation, crop and scale. Re-read the last matching
+    // scene while off air, without retaining its source across scene changes.
+    if (!match.found && lastScene && !lastScene->isEmpty())
+        search(obs_get_source_by_uuid(lastScene->constData()));
+    if (!match.found) {
+        // Do not walk item trees while OBS holds the source enumeration lock.
+        std::vector<QByteArray> ids;
+        obs_enum_scenes([](void *data, obs_source_t *scene) {
+            static_cast<std::vector<QByteArray> *>(data)->emplace_back(obs_source_get_uuid(scene));
+            return true;
+        }, &ids);
+        for (const auto &id : ids) {
+            search(obs_get_source_by_uuid(id.constData()));
+            if (match.found) break;
+        }
+    }
+    if (!match.found && lastScene) lastScene->clear();
     return match.transform;
 }
 }
