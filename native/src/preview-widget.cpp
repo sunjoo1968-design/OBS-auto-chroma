@@ -417,6 +417,19 @@ void PreviewWidget::paintEvent(QPaintEvent *)
     if (view_ == 3 && !background_.isNull()) p.drawImage(rawArea, background_);
     if (!img.isNull() && !rawArea.isEmpty()) p.drawImage(rawArea, img, rawArea);
     p.restore();
+    if (view_ == 6 && !original_.isNull()) {
+        const auto region = clip.boundingRect();
+        const auto mid = region.center().x();
+        p.save();
+        p.setClipRect(QRectF(region.left(), region.top(), region.width()/2, region.height()), Qt::IntersectClip);
+        p.setWorldTransform(g.transform());
+        p.drawImage(rawArea, original_, rawArea);
+        p.restore();
+        p.save();
+        p.setPen(Qt::white);
+        p.drawLine(QPointF(mid, region.top()), QPointF(mid, region.bottom()));
+        p.restore();
+    }
     if (img.isNull()) { p.setPen(Qt::white); p.drawText(rect(), Qt::AlignCenter, QStringLiteral("카메라 소스를 선택하세요")); }
     auto scopePolygon = [&g](const Region &region) {
         const auto r = region.bounds;
@@ -619,7 +632,17 @@ void PreviewWidget::mouseReleaseEvent(QMouseEvent *event)
             }
             const int x = std::clamp(int(n.x() * strokeFrame_.width()), int(visible.left()), int(visible.right()) - 1);
             const int y = std::clamp(int(n.y() * strokeFrame_.height()), int(visible.top()), int(visible.bottom()) - 1);
-            const auto color = strokeFrame_.pixelColor(x, y);
+            int r[9], green[9], b[9], tapIndex = 0;
+            for (int dy = -1; dy <= 1; ++dy) {
+                for (int dx = -1; dx <= 1; ++dx) {
+                    const auto pixel = strokeFrame_.pixelColor(
+                        std::clamp(x + dx, int(visible.left()), int(visible.right()) - 1),
+                        std::clamp(y + dy, int(visible.top()), int(visible.bottom()) - 1));
+                    r[tapIndex] = pixel.red(); green[tapIndex] = pixel.green(); b[tapIndex] = pixel.blue(); ++tapIndex;
+                }
+            }
+            for (auto channel : {r, green, b}) std::nth_element(channel, channel + 4, channel + 9);
+            const QColor color(r[4], green[4], b[4]);
             samples.append(QJsonArray {color.red(), color.green(), color.blue()}); points.append(QJsonArray {n.x(), n.y()});
         }
         const QJsonObject stroke {{"subtract", edit_ == 6}, {"enabled", true}, {"local", false}, {"samples", samples}, {"points", points}};

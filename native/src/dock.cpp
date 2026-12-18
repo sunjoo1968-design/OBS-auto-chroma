@@ -235,7 +235,7 @@ Dock::Dock()
     info_ = new QLabel(QStringLiteral("고정 카메라 · SDR 색 배경지 촬영"), this); info_->setWordWrap(true); layout->addWidget(info_);
     engine_ = new QComboBox(this); engine_->addItems({QStringLiteral("기본 모드 · 기존 GPU 엔진"), QStringLiteral("정밀 모드 · 스트로크 다중 색상")}); layout->addWidget(engine_);
     views_ = new QComboBox(this);
-    views_->addItems({QStringLiteral("원본"), QStringLiteral("처리 결과 · 체커"), QStringLiteral("알파 (투명도)"), QStringLiteral("배경 합성 미리보기"), QStringLiteral("처리 결과 · 검정"), QStringLiteral("처리 결과 · 흰색")});
+    views_->addItems({QStringLiteral("원본"), QStringLiteral("처리 결과 · 체커"), QStringLiteral("알파 (투명도)"), QStringLiteral("배경 합성 미리보기"), QStringLiteral("처리 결과 · 검정"), QStringLiteral("처리 결과 · 흰색"), QStringLiteral("원본 / 결과 좌우 비교")});
     views_->setCurrentIndex(1);
     auto *viewRow = new QHBoxLayout;
     const QString viewNames[] {QStringLiteral("원본"), QStringLiteral("결과"), QStringLiteral("알파")};
